@@ -13,7 +13,7 @@ Usage (depuis la racine du dépôt) :
 Aucun texte n'est écrit sur les animations : les informations sont dans les noms.
 Sorties dans Project2627/presentation/figures/ (chaque dossier est vidé puis régénéré) :
     1_modes/                mode1_pompage-de-la-caisse_f1.15Hz.mp4, ..., modes_apercu_*.png/.svg
-    2_transmissibilite/     X01=X02_symetrique_X3-sur-X01_f1.10Hz_gain11.8.mp4, ...
+    2_transmissibilite/     X01=X02_symetrique_X3-sur-X01_f1.10Hz_gain11.8_amplification.mp4, ...
     3_reponse_temporelle/   reponse-route_v05ms_temps-reel_deplacements-x7_duree40s.mp4, ...
 
 Variables lues dans le notebook :
@@ -448,59 +448,70 @@ def make_modes(outdir, fps, gif):
     update_doc(outdir, "modes", "1_modes — modes propres", "\n".join(body))
 
 
-def make_transmissibility(outdir, fps, gif):
+TRANSMIS_FREQS = (1.1, 10.0)   # [Hz] : zone d'amplification, zone d'isolation
+
+
+def make_transmissibility(outdir, fps, gif, freqs_anim=TRANSMIS_FREQS):
     r = load_results("f", "X_sym", "X_anti", "freq_nat")
-    f, freqs = np.asarray(r["f"]), np.abs(r["freq_nat"])
+    f, fnat = np.asarray(r["f"]), np.abs(r["freq_nat"])
     d = outdir / "2_transmissibilite"
     clean_dir(d)
     cases = [
-        # (réponse, entrée [X01, X02], mode de la 1re résonance, préfixe, gain affiché dans le nom)
-        (r["X_sym"], [1, 1], 0, "X01=X02_symetrique_X3-sur-X01", lambda X: f"gain{abs(X[2]):.3g}"),
-        (r["X_anti"], [1, -1], 1, "X01=-X02_antisymetrique_q3-sur-X01", lambda X: f"gain{abs(X[3]):.3g}rad-par-m"),
+        # (réponse, entrée [X01, X02], préfixe, gain affiché dans le nom,
+        #  déplacement de la caisse comparé à la route : x3, ou L/2*q3 aux points d'attache)
+        (r["X_sym"], [1, 1], "X01=X02_symetrique_X3-sur-X01",
+         lambda X: f"gain{abs(X[2]):.3g}", lambda X: abs(X[2])),
+        (r["X_anti"], [1, -1], "X01=-X02_antisymetrique_q3-sur-X01",
+         lambda X: f"gain{abs(X[3]):.3g}rad-par-m", lambda X: abs(XW * X[3])),
     ]
     body = [
-        "Fichiers `<cas>_<transmissibilité>_f<fréquence>Hz_gain<valeur>.mp4` : "
+        "Fichiers `<cas>_<transmissibilité>_f<fréquence>Hz_gain<valeur>_<amplification|isolation>.mp4` : "
         "réponse harmonique établie du **modèle complet** (force non simplifiée), en boucle "
         "(2 périodes, raccord parfait).",
         "",
-        "- Fréquence : la valeur de la grille `f` du notebook juste en dessous de la première "
-        "résonance de la courbe (la résonance exacte n'est pas sur la grille).",
-        "- `gain` = |X3/X01| (cas symétrique) ou |q3/X01| en rad/m (cas antisymétrique) à cette fréquence.",
-        "- Route et voiture sont dessinées à la **même échelle** : le petit mouvement de la route "
-        "à côté du grand mouvement de la voiture montre directement l'amplification à la résonance. "
-        "La réponse étant linéaire, l'amplitude de la route est arbitraire ; elle est choisie pour que "
-        "le plus grand déplacement de la voiture soit bien visible.",
+        "- Fréquences : " + " et ".join(f"{fa:g} Hz" for fa in freqs_anim) + " (valeur la plus proche "
+        "sur la grille `f` du notebook). La première est dans la zone d'**amplification** (sous la "
+        "résonance de la caisse, " + f"{fnat[0]:.2f} et {fnat[1]:.2f} Hz" + "), la seconde dans la zone "
+        "d'**isolation** (au-delà de √2 fois ces fréquences, sous la résonance des roues à "
+        f"{fnat[2]:.1f} Hz).",
+        "- `gain` = |X3/X01| (cas symétrique) ou |q3/X01| en rad/m (cas antisymétrique). "
+        "`amplification` / `isolation` : la caisse bouge plus / moins que la route.",
+        "- Route et voiture sont dessinées à la **même échelle** : on compare directement à l'œil "
+        "le mouvement de la route et celui de la caisse. La réponse étant linéaire, l'amplitude de "
+        "la route est arbitraire ; elle est choisie pour que le plus grand déplacement (route, roues "
+        "ou caisse) soit bien visible.",
         f"- Une période dure {PERIOD_ON_SCREEN:g} s à l'écran (ralenti indiqué ci-dessous).",
         "",
     ]
-    for Xall, X0, mode, prefix, gain in cases:
-        # fréquence de la grille f la plus proche de la résonance, par en dessous
-        n = max(np.searchsorted(f, freqs[mode], side="right") - 1, 0)
-        X = Xall[:, n]
-        tmp = d / "_en_cours.mp4"
-        animate_harmonic(X, np.array(X0, dtype=complex), tmp, fps=fps, gif=gif)
-        name = f"{prefix}_f{f[n]:.2f}Hz_{gain(X)}"
-        a = np.abs(X)
-        biggest = max(a[0], a[1], abs(X[2] - XW * X[3]), abs(X[2] + XW * X[3]))
-        body += [
-            f"### `{name}.mp4`",
-            "",
-            "- Excitation : " + ("X01 = X02 (même déplacement sous les deux roues)" if X0[1] == 1
-                                  else "X01 = −X02 (roues excitées en opposition de phase)")
-            + f", f = {f[n]:.3f} Hz "
-            f"(résonance du mode {mode + 1} : {freqs[mode]:.3f} Hz) ; ralenti ×{PERIOD_ON_SCREEN * f[n]:.1f}.",
-            f"- Pour 1 mm d'amplitude de route : roue 1 {a[0]:.2f} mm, roue 2 {a[1]:.2f} mm, "
-            f"caisse {a[2]:.2f} mm, rotation {np.degrees(a[3]) * 1e-3:.3g}° "
-            f"(soit {a[3] * XW:.2f} mm aux points d'attache).",
-            f"- À l'écran, le plus grand déplacement de la voiture est {biggest:.1f} fois "
-            f"celui de la route (même échelle).",
-            "",
-        ]
-        for ext in (".mp4", ".gif"):
-            if tmp.with_suffix(ext).exists():
-                tmp.with_suffix(ext).replace(d / (name + ext))
-                print("renommé :", d / (name + ext))
-    update_doc(outdir, "transmissibilite", "2_transmissibilite — réponse harmonique près de la 1re résonance",
+    for Xall, X0, prefix, gain, body_disp in cases:
+        for fa in freqs_anim:
+            n = int(np.argmin(np.abs(f - fa)))           # point de la grille le plus proche
+            X = Xall[:, n]
+            ratio = body_disp(X)                         # caisse / route
+            zone = "amplification" if ratio > 1 else "isolation"
+            tmp = d / "_en_cours.mp4"
+            animate_harmonic(X, np.array(X0, dtype=complex), tmp, fps=fps, gif=gif)
+            name = f"{prefix}_f{f[n]:.2f}Hz_{gain(X)}_{zone}"
+            a = np.where(np.abs(X) < 1e-9 * np.max(np.abs(X)), 0.0, np.abs(X))   # résidus numériques -> 0
+            body += [
+                f"### `{name}.mp4`",
+                "",
+                "- Excitation : " + ("X01 = X02 (même déplacement sous les deux roues)" if X0[1] == 1
+                                      else "X01 = −X02 (roues excitées en opposition de phase)")
+                + f", f = {f[n]:.3f} Hz ; ralenti ×{PERIOD_ON_SCREEN * f[n]:.1f}.",
+                f"- Pour 1 mm d'amplitude de route : roue 1 {a[0]:.3g} mm, roue 2 {a[1]:.3g} mm, "
+                f"caisse {a[2]:.3g} mm, rotation {np.degrees(a[3]) * 1e-3:.3g}° "
+                f"(soit {a[3] * XW:.3g} mm aux points d'attache).",
+                f"- {zone.capitalize()} : la caisse bouge "
+                + (f"{ratio:.3g} fois plus que la route." if ratio > 1
+                   else f"{1 / ratio:.3g} fois moins que la route."),
+                "",
+            ]
+            for ext in (".mp4", ".gif"):
+                if tmp.with_suffix(ext).exists():
+                    tmp.with_suffix(ext).replace(d / (name + ext))
+                    print("renommé :", d / (name + ext))
+    update_doc(outdir, "transmissibilite", "2_transmissibilite — amplification et isolation",
                "\n".join(body))
 
 
