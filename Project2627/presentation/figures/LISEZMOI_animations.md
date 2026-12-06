@@ -39,24 +39,24 @@ Proportions normalisées : 1,00 = plus grand déplacement du mode ; signe oppos�
 <!-- debut:transmissibilite -->
 ## 2_transmissibilite — réponse harmonique près de la 1re résonance
 
-Fichiers `<cas>_<transmissibilité>_f<fréquence>Hz_gain<valeur>_route-dessinee-x<N>.mp4` : réponse harmonique établie du **modèle complet** (force non simplifiée), en boucle (2 périodes, raccord parfait).
+Fichiers `<cas>_<transmissibilité>_f<fréquence>Hz_gain<valeur>.mp4` : réponse harmonique établie du **modèle complet** (force non simplifiée), en boucle (2 périodes, raccord parfait).
 
 - Fréquence : la valeur de la grille `f` du notebook juste en dessous de la première résonance de la courbe (la résonance exacte n'est pas sur la grille).
 - `gain` = |X3/X01| (cas symétrique) ou |q3/X01| en rad/m (cas antisymétrique) à cette fréquence.
-- Route et voiture n'ont **pas la même amplification** : sinon, la route serait invisible à côté de la caisse. `route-dessinee-xN` : la route est dessinée N fois plus grande que si elle avait l'échelle de la voiture.
+- Route et voiture sont dessinées à la **même échelle** : le petit mouvement de la route à côté du grand mouvement de la voiture montre directement l'amplification à la résonance. La réponse étant linéaire, l'amplitude de la route est arbitraire ; elle est choisie pour que le plus grand déplacement de la voiture soit bien visible.
 - Une période dure 2 s à l'écran (ralenti indiqué ci-dessous).
 
-### `X01=X02_symetrique_X3-sur-X01_f1.10Hz_gain11.8_route-dessinee-x6.mp4`
+### `X01=X02_symetrique_X3-sur-X01_f1.10Hz_gain11.8.mp4`
 
 - Excitation : X01 = X02 (même déplacement sous les deux roues), f = 1.102 Hz (résonance du mode 1 : 1.152 Hz) ; ralenti ×2.2.
 - Pour 1 mm d'amplitude de route : roue 1 5.26 mm, roue 2 5.26 mm, caisse 11.78 mm, rotation 0° (soit 0.00 mm aux points d'attache).
-- La réponse est linéaire : l'amplitude de la route est arbitraire, seules comptent les proportions ci-dessus. À l'écran, la route est dessinée 6 fois plus grande qu'à l'échelle de la voiture.
+- À l'écran, le plus grand déplacement de la voiture est 11.8 fois celui de la route (même échelle).
 
-### `X01=-X02_antisymetrique_q3-sur-X01_f1.10Hz_gain3.84rad-par-m_route-dessinee-x4.mp4`
+### `X01=-X02_antisymetrique_q3-sur-X01_f1.10Hz_gain3.84rad-par-m.mp4`
 
 - Excitation : X01 = −X02 (roues excitées en opposition de phase), f = 1.102 Hz (résonance du mode 2 : 1.182 Hz) ; ralenti ×2.2.
 - Pour 1 mm d'amplitude de route : roue 1 3.64 mm, roue 2 3.64 mm, caisse 0.00 mm, rotation 0.22° (soit 7.67 mm aux points d'attache).
-- La réponse est linéaire : l'amplitude de la route est arbitraire, seules comptent les proportions ci-dessus. À l'écran, la route est dessinée 4 fois plus grande qu'à l'échelle de la voiture.
+- À l'écran, le plus grand déplacement de la voiture est 7.7 fois celui de la route (même échelle).
 <!-- fin:transmissibilite -->
 
 <!-- debut:temps -->

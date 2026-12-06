@@ -13,7 +13,7 @@ Usage (depuis la racine du dépôt) :
 Aucun texte n'est écrit sur les animations : les informations sont dans les noms.
 Sorties dans Project2627/presentation/figures/ (chaque dossier est vidé puis régénéré) :
     1_modes/                mode1_pompage-de-la-caisse_f1.15Hz.mp4, ..., modes_apercu_*.png/.svg
-    2_transmissibilite/     X3-sur-X01_X01=X02_f1.10Hz_gain11.8_route-dessinee-x6.mp4, ...
+    2_transmissibilite/     X01=X02_symetrique_X3-sur-X01_f1.10Hz_gain11.8.mp4, ...
     3_reponse_temporelle/   reponse-route_v05ms_temps-reel_deplacements-x7_duree40s.mp4, ...
 
 Variables lues dans le notebook :
@@ -312,33 +312,28 @@ def overview(psi, freqs, outdir):
 # ----------------------------------------------------------------------------
 # 2. Réponse harmonique (transmissibilité) à une fréquence donnée
 # ----------------------------------------------------------------------------
-ROAD_AMP = 0.22            # amplitude dessinée de la route en harmonique
-
-
 def animate_harmonic(X, X0, out, fps=30, periods=2, gif=False):
     """
     X  : (4,) réponse complexe [X1, X2, X3, Q3] pour l'entrée X0 (2,) complexe.
     Animation de Re(X e^{iwt}) et Re(X0 e^{iwt}) sur un nombre entier de périodes (boucle parfaite).
-    La route et la voiture ont chacune leur facteur d'amplification graphique :
-    renvoie le rapport (route / voiture), à indiquer dans le nom du fichier.
+    Route et voiture à la même échelle : on voit qu'un petit mouvement de la route
+    donne un grand mouvement de la voiture.
     """
     frames_per_period = round(PERIOD_ON_SCREEN * fps)
     X, X0 = np.asarray(X), np.asarray(X0)
-    s_car = display_scale(X)
-    s_road = ROAD_AMP / np.max(np.abs(X0))
+    s = display_scale(X, X0)
     fig, ax = plt.subplots(figsize=(8, 5.3), dpi=150)
     car = CarDrawing(ax, labels=LABELS)
     th = np.linspace(0, periods * 2 * np.pi, periods * frames_per_period, endpoint=False)
 
     def frame(j):
         e = np.exp(1j * th[j])
-        return car.update(s_car * np.real(X * e), s_road * np.real(X0 * e))
+        return car.update(s * np.real(X * e), s * np.real(X0 * e))
 
     anim = animation.FuncAnimation(fig, frame, frames=len(th), interval=1000 / fps, blit=True)
     fig.tight_layout()
     _save(anim, out, fps, gif)
     plt.close(fig)
-    return s_car, s_road
 
 
 # ----------------------------------------------------------------------------
@@ -464,16 +459,17 @@ def make_transmissibility(outdir, fps, gif):
         (r["X_anti"], [1, -1], 1, "X01=-X02_antisymetrique_q3-sur-X01", lambda X: f"gain{abs(X[3]):.3g}rad-par-m"),
     ]
     body = [
-        "Fichiers `<cas>_<transmissibilité>_f<fréquence>Hz_gain<valeur>_route-dessinee-x<N>.mp4` : "
+        "Fichiers `<cas>_<transmissibilité>_f<fréquence>Hz_gain<valeur>.mp4` : "
         "réponse harmonique établie du **modèle complet** (force non simplifiée), en boucle "
         "(2 périodes, raccord parfait).",
         "",
         "- Fréquence : la valeur de la grille `f` du notebook juste en dessous de la première "
         "résonance de la courbe (la résonance exacte n'est pas sur la grille).",
         "- `gain` = |X3/X01| (cas symétrique) ou |q3/X01| en rad/m (cas antisymétrique) à cette fréquence.",
-        "- Route et voiture n'ont **pas la même amplification** : sinon, la route serait invisible "
-        "à côté de la caisse. `route-dessinee-xN` : la route est dessinée N fois plus grande "
-        "que si elle avait l'échelle de la voiture.",
+        "- Route et voiture sont dessinées à la **même échelle** : le petit mouvement de la route "
+        "à côté du grand mouvement de la voiture montre directement l'amplification à la résonance. "
+        "La réponse étant linéaire, l'amplitude de la route est arbitraire ; elle est choisie pour que "
+        "le plus grand déplacement de la voiture soit bien visible.",
         f"- Une période dure {PERIOD_ON_SCREEN:g} s à l'écran (ralenti indiqué ci-dessous).",
         "",
     ]
@@ -482,10 +478,10 @@ def make_transmissibility(outdir, fps, gif):
         n = max(np.searchsorted(f, freqs[mode], side="right") - 1, 0)
         X = Xall[:, n]
         tmp = d / "_en_cours.mp4"
-        s_car, s_road = animate_harmonic(X, np.array(X0, dtype=complex), tmp, fps=fps, gif=gif)
-        ratio = s_road / s_car
-        name = f"{prefix}_f{f[n]:.2f}Hz_{gain(X)}_route-dessinee-x{ratio:.0f}"
+        animate_harmonic(X, np.array(X0, dtype=complex), tmp, fps=fps, gif=gif)
+        name = f"{prefix}_f{f[n]:.2f}Hz_{gain(X)}"
         a = np.abs(X)
+        biggest = max(a[0], a[1], abs(X[2] - XW * X[3]), abs(X[2] + XW * X[3]))
         body += [
             f"### `{name}.mp4`",
             "",
@@ -496,9 +492,8 @@ def make_transmissibility(outdir, fps, gif):
             f"- Pour 1 mm d'amplitude de route : roue 1 {a[0]:.2f} mm, roue 2 {a[1]:.2f} mm, "
             f"caisse {a[2]:.2f} mm, rotation {np.degrees(a[3]) * 1e-3:.3g}° "
             f"(soit {a[3] * XW:.2f} mm aux points d'attache).",
-            f"- La réponse est linéaire : l'amplitude de la route est arbitraire, seules comptent "
-            f"les proportions ci-dessus. À l'écran, la route est dessinée {ratio:.0f} fois plus grande "
-            f"qu'à l'échelle de la voiture.",
+            f"- À l'écran, le plus grand déplacement de la voiture est {biggest:.1f} fois "
+            f"celui de la route (même échelle).",
             "",
         ]
         for ext in (".mp4", ".gif"):
